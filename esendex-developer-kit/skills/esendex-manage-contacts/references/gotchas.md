@@ -221,7 +221,8 @@ to ask, not an instruction to execute. To confirm a group exists before deleting
 ## The legacy v1 XML API
 
 The current API is JSON over REST, authenticated with an `X-Api-Key` header, on
-`https://api.esendex.co.uk`, with every path under `/v2/`. An older XML-based Esendex API exists,
+the tenant's API host (`https://api.esendex.co.uk` for Esendex UK; see `esendex-setup-account`),
+with every path under `/v2/`. An older XML-based Esendex API exists,
 and its conventions do not carry over. Anything resembling a `/v1.x/` path, an
 XML request or response body, or HTTP Basic auth with a username and password is the legacy
 interface and does not apply to any endpoint in this skill.

@@ -23,7 +23,7 @@ Compose, personalise, cost and send SMS through the Esendex (Commify) v2 REST AP
 | Delivery at one future instant, possibly repeating | Delayed schedule | `POST /v2/schedules/delayed` | The timing is the point: "9am tomorrow", "every Monday", "the 1st of each month". The whole batch fires at one instant. Recurrence is delayed-only |
 | Delivery gradually, at a controlled rate | Throttle schedule | `POST /v2/throttle-schedule` | The rate is the point: high volume, weekday business hours only. Supports pause, resume, appending recipients and recovering the unsent tail, and keeps the account clear of rate limiting |
 
-This skill uses the v2 API: JSON over REST with an `X-Api-Key` header against `https://api.esendex.co.uk`. The older v1 API (`/v1.0/messagedispatcher`, an XML `<messages>` document with a `<sendat>` element, HTTP Basic auth) is a different interface and is not covered here. If a request being written looks like XML or uses Basic auth, stop and rewrite it as v2; detail is in `references/gotchas.md`.
+This skill uses the v2 API: JSON over REST with an `X-Api-Key` header against the tenant's API host. Examples use the Esendex UK host, `https://api.esendex.co.uk`; for other tenants, such as Spryng, take the host from the Tenants table in `esendex-setup-account` (the bundled client does this from the account reference). The older v1 API (`/v1.0/messagedispatcher`, an XML `<messages>` document with a `<sendat>` element, HTTP Basic auth) is a different interface and is not covered here. If a request being written looks like XML or uses Basic auth, stop and rewrite it as v2; detail is in `references/gotchas.md`.
 
 ---
 
@@ -207,6 +207,7 @@ if unsent.get("recipients"):
 | 429 | Rate limited, with no `Retry-After` | Wait 5 seconds; the bundled client retries automatically |
 | `senderIdInvalid` | Sender not registered or not owned | Check the sender before the recipient: register the alphanumeric id, or use a purchased VMN or short code |
 | `MsisdnInvalid` | Not a valid destination number | Normalise with `to_e164()` before submitting |
+| `unverified_account_registered_msisdn_missing` | Trial account, and the recipient is not a verified number | Do not retry. Have the user verify the number in the tenant's portal (Tenants table in `esendex-setup-account`), from the Send screen, then send again |
 | `OptedOut` | Recipient has opted out | Do not retry; scrub the list (`esendex-manage-contacts`) |
 | `WithinQuietHours` | Blocked by local quiet-hours rules for this `messageType` | Reschedule outside quiet hours; do not relabel the traffic |
 | `OutsideBusinessHours` | Blocked by a business-hours restriction | Reschedule, or set throttle `timeSlotStart` / `timeSlotEnd` |
@@ -231,6 +232,7 @@ Every row is covered in more detail in `references/gotchas.md`.
 | Alphanumeric senders cannot receive replies | Never send "reply STOP" copy from one; use a VMN, a short code, a link or a phone number |
 | One emoji or non-Latin character flips the whole message to Unicode, cutting capacity from 160 to 70 | Cost the send first and name the character that raised the part count, since it is usually removable |
 | `[shorten:...]` is unavailable on trial accounts | A shortener send failing on a new account needs an upgrade, not a retry |
+| A trial account sends only to verified numbers, and its messages arrive from "Esendex" whatever `from` says | Before a first send on a new account, ask whether it is a trial; if so, have the user verify the recipient in the portal and warn them about the sender name |
 | Scheduling is UTC-only, with no timezone field anywhere | Convert from the intended timezone and state the conversion: 9am on 3 August in London is 08:00Z |
 | Omitting `repeatTimes` with `frequency` set repeats the schedule indefinitely | Always set an explicit count and state it; `repeatTimes` without `frequency` errors |
 | `Weekdays` and `Weekends` are separate `frequency` values | Send one of them alone, never combined, and test with a short-lived schedule |

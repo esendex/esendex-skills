@@ -41,8 +41,11 @@ from a JSON `reason` field; there is no `<FailureReason>` element and no numeric
 ---
 ## Prerequisites
 
-- API key in an `X-Api-Key` header and the `EXUK0000000` account reference in an
+- API key in an `X-Api-Key` header and the account reference (`EXUK0000000`, `SPNL0000000`) in an
   `AccountReference` header - see `esendex-setup-account`
+- The API host for the account's tenant. Examples use Esendex UK's `https://api.esendex.co.uk`;
+  other tenants, such as Spryng, have their own host, listed in `esendex-setup-account`. The
+  bundled client picks it from the account reference
 - The `requestId` or `messageId` returned by the original send - `esendex-send-message`
 - Python examples use the bundled `scripts/esendex_client.py`; Node.js needs no SDK, so the
   Node examples use `fetch`

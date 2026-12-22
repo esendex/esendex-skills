@@ -94,6 +94,18 @@ so if the menu is missing or an upload is refused, ask your administrator for th
 On the API, upload a skill and pass its `skill_id` to the Responses API, or list the directory
 in `capability_directories` on the Agents API.
 
+### skills.sh
+
+The [skills](https://skills.sh) command-line tool installs skills from a GitHub repository into
+Claude Code, Codex, Cursor, Gemini CLI and many other agents in one step. It needs Node.js.
+
+```bash
+npx skills add esendex/esendex-skills
+```
+
+It asks which skills and which agents to install for. Run `npx skills update` later to pick up
+new versions.
+
 ### One folder for several agents
 
 The `.agents/skills/` location in the Codex instructions above is a shared convention, not an
@@ -142,10 +154,14 @@ export ESENDEX_ACCOUNT_REFERENCE='EXUK0000000'
 You need an Esendex account with both Admin and Developer rights. Without both, the Developer
 Tools menu does not appear in the portal; ask the account owner to grant them.
 
-Your API key is in the [Esendex portal](https://app.esendex.co.uk/) under Developer Tools. Set
-an expiry date, and use a separate key for each developer or system. The portal address and
-the `EXUK` reference format shown here are Esendex UK&I; other territories have their own
-portal and their own account references, and one key does not span them.
+Your API key is in your portal under Developer Tools: [app.esendex.co.uk](https://app.esendex.co.uk/)
+for Esendex UK. Set an expiry date, and use a separate key for each developer or system.
+
+The skills work with every Esendex and Spryng tenant on the v2 API: UK, Ireland, Spain, France,
+Germany, Italy, Australia, the Netherlands and Belgium. Each has its own portal and API host,
+and the first four letters of your account reference (`EXUK`, `SPNL` and so on) say which.
+The bundled Python client picks the host from `ESENDEX_ACCOUNT_REFERENCE`; set
+`ESENDEX_BASE_URL` to override it. The full table is in the `esendex-setup-account` skill.
 
 ## Before you send
 

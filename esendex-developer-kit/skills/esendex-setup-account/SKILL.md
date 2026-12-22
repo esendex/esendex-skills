@@ -1,6 +1,6 @@
 ---
 name: "esendex-setup-account"
-description: "Foundation for every Esendex (Commify) integration, and a prerequisite for the other esendex-* skills, which assume it: X-Api-Key authentication, the EXUK account reference, the v2-only rule, the bundled Python client, request and response conventions including the pageSize=1 default, E.164 formatting, the 429 five-second rule, and prepay balance with low-balance alerts and sub-account funding. Use this skill whenever the user is setting up or debugging Esendex or Commify SMS work, hits a 401 or 429 from api.esendex.co.uk, asks why sending stopped or how much credit is left, or needs to budget spend across teams or clients."
+description: "Foundation for every Esendex (Commify) integration, and a prerequisite for the other esendex-* skills, which assume it: X-Api-Key authentication, the account reference and the tenant API host it selects (Esendex UK, IE, ES, FR, DE, IT, AU and Spryng NL, BE), the v2-only rule, the bundled Python client, request and response conventions including the pageSize=1 default, E.164 formatting, the 429 five-second rule, trial-account limits, and prepay balance with low-balance alerts and sub-account funding. Use this skill whenever the user is setting up or debugging Esendex, Spryng or Commify SMS work, is on a trial account, hits a 401 or 429 from the Esendex or Spryng API, asks why sending stopped or how much credit is left, or needs to budget spend across teams or clients."
 ---
 
 ## Terms of Service
@@ -19,11 +19,29 @@ This skill covers connecting to the Esendex v2 REST API, staying connected, and 
 
 | Value | Where it goes | Where to get it |
 | --- | --- | --- |
-| API key | `X-Api-Key` header, on every request | [Esendex portal](https://app.esendex.co.uk/) under Developer Tools. Set an expiry date, as the docs recommend, and issue one key per developer or subsystem: keys are revoked individually, and revoking a shared key stops every integration that used it |
+| API key | `X-Api-Key` header, on every request | The tenant's portal (see Tenants below) under Developer Tools. Set an expiry date, as the docs recommend, and issue one key per developer or subsystem: keys are revoked individually, and revoking a shared key stops every integration that used it |
 | Attribution | `X-External-Source: AI-Skill` header, on every request | Fixed value. Identifies traffic sent through these skills. The bundled client adds it; add it yourself to any request you write by hand, in any language |
-| Account reference | `AccountReference` header on reads, `accountReference` body field on most writes | The portal, or the account owner. Format `EXUK0000000` - `EX`, a territory code, then 7 digits. Reversing the placement is a common early 400 |
+| Account reference | `AccountReference` header on reads, `accountReference` body field on most writes | The portal, or the account owner. Four letters naming the tenant, then 7 digits: `EXUK0000000`, `SPNL0000000`. Reversing the placement is a common early 400 |
 
-Base URL `https://api.esendex.co.uk`, served over HTTPS only. All current endpoints sit under `/v2/`, and breaking changes - response-shape changes, type changes, removals - ship as a new major version in the path, so `/v2/` paths are stable against them and there is no version header and no date-based versioning to pin.
+### Tenants
+
+The same v2 API runs on a separate host for each tenant, and the first four letters of the account reference say which tenant an account is on. A key issued on one tenant does not work on another tenant's host.
+
+| Account reference starts | Tenant | API base URL | Portal | Developer docs |
+| --- | --- | --- | --- | --- |
+| `EXUK` | Esendex UK | `https://api.esendex.co.uk` | https://app.esendex.co.uk | https://developer.esendex.co.uk |
+| `EXIE` | Esendex Ireland | `https://api.esendex.ie` | https://app.esendex.ie | https://developer.esendex.ie |
+| `EXES` | Esendex Spain | `https://api.esendex.es` | https://app.esendex.es | https://developer.esendex.es |
+| `EXFR` | Esendex France | `https://api.esendex.fr` | https://app.esendex.fr | https://developer.esendex.fr |
+| `EXDE` | Esendex Germany | `https://api.esendex.de` | https://app.esendex.de | https://developer.esendex.de |
+| `EXIT` | Esendex Italy | `https://apis.esendex.it` | https://webapp.esendex.it | https://developer.esendex.it |
+| `EXAU` | Esendex Australia | `https://api.developer.esendex.com.au` | https://webapp.esendex.com.au | https://developer.esendex.com.au |
+| `SPNL` | Spryng Netherlands | `https://api.spryng.nl` | https://app.spryng.nl | https://developer.spryng.nl |
+| `SPBE` | Spryng Belgium | `https://api.spryng.be` | https://app.spryng.be | https://developer.spryng.be |
+
+Three hosts break the `api.<brand>.<country>` pattern and are easy to guess wrong: Italy is `apis.esendex.it` (`api.esendex.it` is a different service), Australia is `api.developer.esendex.com.au`, and UK is `api.esendex.co.uk`, not `api.esendex.com`. The bundled client picks the host from `ESENDEX_ACCOUNT_REFERENCE`; set `ESENDEX_BASE_URL` to override it. For a prefix not in this table it raises an error instead of guessing: ask the user for their tenant's API host. Examples in these skills use the UK host; substitute the host for the user's tenant.
+
+All hosts are served over HTTPS only. All current endpoints sit under `/v2/`, and breaking changes - response-shape changes, type changes, removals - ship as a new major version in the path, so `/v2/` paths are stable against them and there is no version header and no date-based versioning to pin.
 
 These skills cover the v2 JSON API. Esendex previously offered an XML API, and AI models often reproduce it from memory: `/v1.x/` paths, XML bodies, HTTP Basic authentication and numeric failure codes belong to that legacy interface and are not part of v2, which is JSON over REST with `X-Api-Key` and string failure reasons. Full detail in `references/gotchas.md`.
 
@@ -34,6 +52,18 @@ These skills cover the v2 JSON API. Esendex previously offered an XML API, and A
 - An Esendex (Commify) account. The balance and wallet endpoints are prepay-only; on post-pay they do not apply and the docs direct the user to their account manager.
 - Admin **and** Developer rights on that account. Without both, Developer Tools does not appear in the portal menu, and the remedy is a permissions request to whoever owns the account, not a code change.
 - Python 3.9+ or Node 18+ for the examples. `scripts/esendex_client.py` is standard-library only, so there is nothing to install, and the other four `esendex-*` skills' examples all import from it.
+
+---
+
+## Trial accounts
+
+A new account usually starts as a trial. These skills document no endpoint that reports whether an account is a trial, so ask the user, and on a trial tell them three things before the first send:
+
+- **A trial sends only to verified numbers.** A send to any other number is rejected with `unverified_account_registered_msisdn_missing`. Verify the recipient first in the tenant's portal (see Tenants above), from the Send screen; the user's own mobile is the usual choice. Retrying the API call does not help.
+- **Trial messages arrive from "Esendex".** The sender shown is not the `from` value in the request. A custom sender name has to be registered, which a trial does not cover.
+- **Trial credit cannot be topped up.** When it runs out, sending stops until the account is upgraded. Point the user to the portal or to Esendex to upgrade.
+
+Trial offers differ and change, so do not quote credit amounts, durations or feature lists from memory; the portal shows the terms for the user's account. Link shortening is also unavailable on a trial (see `esendex-send-message`).
 
 ---
 
@@ -63,7 +93,8 @@ print(Decimal(bal["available"]), Decimal(bal["reserved"]))
 For Node.js, use `fetch` directly; no SDK is required.
 
 ```javascript
-const res = await fetch("https://api.esendex.co.uk/v2/balance", {
+const base = process.env.ESENDEX_BASE_URL ?? "https://api.esendex.co.uk"; // the tenant host, see Tenants
+const res = await fetch(`${base}/v2/balance`, {
   headers: {
     "X-Api-Key": process.env.ESENDEX_API_KEY,
     AccountReference: process.env.ESENDEX_ACCOUNT_REFERENCE,
@@ -187,8 +218,9 @@ Other status codes are possible. The fuller table, including 204 and 5xx, is in 
 | No currency field is returned anywhere in the API | Label the value neutrally, or ask the user |
 | Balance alerts have no GET, PUT or DELETE | Create one deliberately. Managing them means the portal |
 | Wallet delegation takes `subaccountReference` with a lower-case `a`, and a mis-cased field is ignored | Send `subaccountReference` exactly and confirm by reading balances back |
-| The host is `api.esendex.co.uk`, not `api.esendex.com` | Centralise the base URL. The bundled client does |
+| Each tenant has its own API host, and Italy and Australia break the naming pattern | Take the host from the Tenants table by account reference prefix, never by guessing. The bundled client does |
 | Webhook payloads return numbers without the leading `+` | Normalise on ingest, in one place |
+| A trial account sends only to verified numbers, and its messages arrive from "Esendex" | Ask whether the account is a trial before the first send. Have the user verify the recipient in the portal's Send screen, and warn them about the sender name |
 
 Each row is expanded in `references/gotchas.md`.
 
@@ -202,7 +234,7 @@ Each row is expanded in `references/gotchas.md`.
 - **Cannot filter or paginate the wallet movement ledger.** `GET /v2/wallet/delegate` takes no date range, no sub-account filter and no page size; expect the whole history and filter client-side.
 - **Cannot use plain HTTP.** HTTPS only; unencrypted HTTP is not supported.
 - **Cannot send to a number found in documentation.** Every number in these skills and on the Esendex developer site is an illustration. A recipient comes from the user or their data; a test send uses `+447700900000` to `+447700900999`.
-- **Cannot reach the API without the account reference on read endpoints.** The `AccountReference` header selects which account a call applies to, and accounts in different territories are separate references that one key does not span.
+- **Cannot reach the API without the account reference on read endpoints.** The `AccountReference` header selects which account a call applies to, and accounts on different tenants are separate references, on separate hosts, that one key does not span.
 
 ---
 

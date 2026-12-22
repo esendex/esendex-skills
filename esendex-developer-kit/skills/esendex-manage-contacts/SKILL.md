@@ -48,9 +48,12 @@ Treat the contact-level fields as possibly-stale metadata.
 ---
 ## Prerequisites
 
-- An API key sent as `X-Api-Key` and the account reference in `EXUK0000000` form. Both, plus the 429
-  five-second rule, the three error-body shapes and the guard against the legacy v1 XML API, are
-  `esendex-setup-account`.
+- An API key sent as `X-Api-Key` and the account reference, such as `EXUK0000000` or `SPNL0000000`.
+  Both, plus the 429 five-second rule, the three error-body shapes and the guard against the legacy
+  v1 XML API, are `esendex-setup-account`.
+- The API host for the account's tenant. Examples use Esendex UK's `https://api.esendex.co.uk`;
+  other tenants, such as Spryng, have their own host, listed in `esendex-setup-account`. The
+  bundled client picks it from the account reference.
 - Every number in E.164, `+447700900123`; `to_e164()` in `scripts/esendex_client.py` converts national
   forms, and that client is standard library only.
 - An explicit page size on every list call, since the API defaults to `PageSize=1`: a bare read of a list
