@@ -15,6 +15,8 @@ What the client handles:
   * Page size. List endpoints default to pageSize=1, so a call without it
     returns one item per page. `paginate()` sets 1000 and follows every page.
   * Authentication. The API key is sent in the X-Api-Key header on every request.
+  * Tenant host. Each tenant (Esendex UK, Spryng NL and so on) has its own API
+    host, chosen from the account reference prefix. ESENDEX_BASE_URL overrides it.
   * Error bodies. Error responses use more than one JSON format depending on the
     endpoint; `EsendexError` reads each of them into one message.
   * Every request carries X-External-Source: AI-Skill, so Esendex can attribute
@@ -31,7 +33,22 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE_URL = "https://api.esendex.co.uk"
+BASE_URL = "https://api.esendex.co.uk"  # Esendex UK; used when no account reference is set
+
+# Each tenant has its own API host. The first four characters of the account
+# reference name the tenant, so the client picks the host from the reference.
+# ESENDEX_BASE_URL, or base_url=, overrides this.
+TENANT_BASE_URLS = {
+    "EXUK": "https://api.esendex.co.uk",
+    "EXIE": "https://api.esendex.ie",
+    "EXES": "https://api.esendex.es",
+    "EXFR": "https://api.esendex.fr",
+    "EXDE": "https://api.esendex.de",
+    "EXIT": "https://apis.esendex.it",
+    "EXAU": "https://api.developer.esendex.com.au",
+    "SPNL": "https://api.spryng.nl",
+    "SPBE": "https://api.spryng.be",
+}
 RATE_LIMIT_WAIT = 5  # docs: "you will need to wait 5 seconds before doing another request"
 
 # Attribution: identifies requests made through the Esendex AI skills.
@@ -80,12 +97,30 @@ class EsendexError(RuntimeError):
         super().__init__(f"{status} on {method} {path}{codes}: {detail}")
 
 
+def base_url_for(account_reference: str) -> str:
+    """Return the API host for an account reference, e.g. SPNL0000000 -> api.spryng.nl."""
+    if not account_reference:
+        return BASE_URL
+    prefix = account_reference.strip()[:4].upper()
+    if prefix in TENANT_BASE_URLS:
+        return TENANT_BASE_URLS[prefix]
+    raise EsendexError(
+        0,
+        f"No known API host for account reference prefix '{prefix}'. Check the "
+        "reference, or set ESENDEX_BASE_URL to your tenant's API host. A reference "
+        "of EX plus digits only belongs to the legacy XML API, which these skills "
+        "do not cover.",
+        "INIT",
+        "-",
+    )
+
+
 class Esendex:
     def __init__(
         self,
         api_key: str | None = None,
         account_reference: str | None = None,
-        base_url: str = BASE_URL,
+        base_url: str | None = None,
         timeout: int = 30,
         max_retries: int = 3,
     ):
@@ -101,6 +136,9 @@ class Esendex:
                 "INIT",
                 "-",
             )
+        base_url = base_url or os.environ.get("ESENDEX_BASE_URL") or base_url_for(
+            self.account_reference
+        )
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
@@ -328,6 +366,25 @@ if __name__ == "__main__":
             pass
         else:
             raise AssertionError(f"to_e164({bad!r}) should have raised")
+
+    # The account reference prefix picks the tenant host; an unknown prefix raises.
+    hosts = [
+        (base_url_for("EXUK0000000"), "https://api.esendex.co.uk"),
+        (base_url_for("spnl0000000"), "https://api.spryng.nl"),
+        (base_url_for("EXIT0000000"), "https://apis.esendex.it"),
+        (base_url_for(""), BASE_URL),
+    ]
+    for got, want in hosts:
+        assert got == want, f"expected {want!r}, got {got!r}"
+    for bad in ["EX0000000", "ZZZZ0000000"]:
+        try:
+            base_url_for(bad)
+        except EsendexError:
+            pass
+        else:
+            raise AssertionError(f"base_url_for({bad!r}) should have raised")
+    checks += hosts
+    rejects += ["EX0000000", "ZZZZ0000000"]
 
     # Every request must carry the attribution header. Capture one, no network.
     class _Captured(Exception):

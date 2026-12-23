@@ -13,7 +13,7 @@ live behaviour and tell the user what was tested.
 | --- | --- | --- |
 | `X-Api-Key` | Always | Exact spelling, including the `X-` prefix |
 | `X-External-Source: AI-Skill` | Always | Attribution for traffic sent through these skills. Not an Esendex docs requirement; a fixed value the skills always send. The bundled client adds it |
-| `AccountReference` | Reads, and harmless on writes | `EXUK0000000` - `EX` + territory + 7 digits |
+| `AccountReference` | Reads, and harmless on writes | Four tenant letters + 7 digits, e.g. `EXUK0000000`, `SPNL0000000`. The prefix also selects the API host (`SKILL.md`, Tenants) |
 | `Content-Type: application/json` | Any request with a body | Omitting it on a POST returns a 400 |
 | `Accept: application/json` | Optional | The API returns JSON regardless |
 
@@ -39,9 +39,10 @@ The bundled client sends the header on every request regardless of method;
 `accountReference` must be added to write bodies by the caller. Sending both is
 harmless; sending neither on a write is a 400 that names the missing field.
 
-Accounts in different territories are separate account references, and a key issued
-in one territory does not reach another. Multi-factor authentication in the portal
-is also per territory.
+Accounts on different tenants (Esendex UK, Spryng NL and so on) are separate account
+references on separate API hosts, and a key issued on one tenant does not reach another.
+Multi-factor authentication in the portal is also per tenant. The prefix-to-host table is
+in `SKILL.md` under Tenants.
 
 ## Error body shapes
 

@@ -10,7 +10,8 @@ Two generations of the Esendex API exist. This skill covers v2 only.
 **v1 (retired).** `POST /v1.0/messagedispatcher`, an XML `<messages>` document, a
 `<sendat>` element inside the message for scheduling, HTTP Basic auth.
 
-**v2 (current).** JSON over REST against `https://api.esendex.co.uk`, an `X-Api-Key`
+**v2 (current).** JSON over REST against the tenant's API host (`https://api.esendex.co.uk` for
+Esendex UK), an `X-Api-Key`
 header, and a separate schedule resource carrying `sendTime`.
 
 If a request being written looks like XML, targets `/v1.0/messagedispatcher`, or uses
@@ -81,6 +82,22 @@ The platform replaces the marker with a `uk.endx.io/abcd123` link unique per
 recipient, which saves characters and makes per-recipient click tracking possible. It is
 not available on trial accounts. If a send carrying a shortener marker fails on what looks
 like a new account, the fix is upgrading the account, not retrying.
+
+## Trial accounts send only to verified numbers
+
+On a trial account, a send to a number that has not been verified on the account is rejected
+with `unverified_account_registered_msisdn_missing`. Retrying, reformatting the number or
+changing the sender does not help. The user verifies the number in the
+tenant's portal (Tenants table in `esendex-setup-account`), from the Send screen, and the
+same send then goes through.
+
+A trial message also arrives from "Esendex", not from the `from` value in the request. A custom
+sender name has to be registered, which a trial does not cover. Say so before the first send,
+so the user is not surprised by the text they receive.
+
+Before a first send on a new account, ask whether it is a trial. These skills document no
+endpoint that reports it. The wider trial behaviour, including what happens when the credit
+runs out, is in `esendex-setup-account`.
 
 ## Scheduling is UTC-only
 

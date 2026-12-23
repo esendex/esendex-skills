@@ -28,6 +28,20 @@
       "prompt": "I need to send a marketing SMS to about 30k customers via Esendex but our support team can't handle 30k replies landing at once, and legal say marketing texts can only go out 9am-6pm UK time on weekdays. It needs to start next Monday. What's the right way to do this and can you write the API call?",
       "expected_output": "Should recommend a throttle schedule (POST /v2/throttle-schedule) rather than a plain send or a delayed schedule, and explain why. Must set timeSlotStart/timeSlotEnd and daysOfWeek to confine sending to weekday business hours, use rateOfSend or endDate to spread the volume, and must convert 9am-6pm UK local time to UTC (08:00-17:00Z during BST) instead of passing 09:00/18:00 directly, noting that the API takes times in UTC. Should use messageType MarketingAndResearch. Bonus: mentions opt-out scrubbing, and that pause/resume and the unsent-recovery endpoint exist.",
       "files": []
+    },
+    {
+      "id": 3,
+      "name": "trial-account-unverified-recipient",
+      "prompt": "I've just signed up for an Esendex trial and got my API key. I'm trying to send a test text to my colleague's mobile from my Python script but it keeps failing with unverified_account_registered_msisdn_missing. I've checked the number format and it's +44... What's wrong? Also, will the text show our company name, Brightside, as the sender?",
+      "expected_output": "Explains that a trial account can only send to numbers verified on the account, so the colleague's number has to be verified first, in the Esendex portal from the Send screen, and that retrying or reformatting the number will not help. Says trial messages arrive from \"Esendex\" rather than the requested sender, and that a custom sender name such as Brightside needs registering, which a trial does not cover. Does not quote specific trial credit amounts or durations from memory. Bonus: mentions that trial credit cannot be topped up and sending stops until the account is upgraded.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "spryng-tenant-base-url",
+      "prompt": "We're a Spryng customer in the Netherlands and want to send an SMS from our Python backend. Our account reference is SPNL0000000 and I've got an API key from the Spryng portal. Can you write the code to send 'Your appointment is confirmed' to +31600000000 from 'Kliniek'?",
+      "expected_output": "Uses the v2 API with X-Api-Key against https://api.spryng.nl (not api.esendex.co.uk), either explicitly or by relying on the bundled client, which picks the host from the SPNL prefix of ESENDEX_ACCOUNT_REFERENCE. POSTs to /v2/messages with accountReference SPNL0000000, channel SMS, from Kliniek and the recipient in E.164. Credentials come from the environment. Does not tell the user that SPNL is an invalid or mistyped reference, and does not send them to the Esendex UK portal.",
+      "files": []
     }
   ]
 }

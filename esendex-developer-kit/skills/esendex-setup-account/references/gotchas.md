@@ -101,8 +101,8 @@ against a threshold. Parsing the string directly avoids floating-point errors of
 
 No endpoint in the API returns a currency field, including `/v2/balance` and the wallet
 endpoints. The response does not indicate whether the number is GBP, EUR, USD or credits, and
-the `EXUK` prefix on an account reference is a territory code, which does not identify the
-account's currency.
+the prefix on an account reference (`EXUK`, `SPNL`) names the tenant, which does not identify
+the account's currency.
 
 What to do: never render a currency symbol inferred from the account reference or from the
 user's locale. Label the value neutrally - "balance: 2951.73346" - or ask the user what the
@@ -138,13 +138,22 @@ What to do: send `subaccountReference`, and verify the delegation landed by read
 `GET /v2/balance` back for both the parent and the sub-account. If a delegation appears to have
 done nothing, check the casing first. Full detail in `references/balance-wallet.md`.
 
-## `api.esendex.com` versus `api.esendex.co.uk`
+## One API host per tenant
 
-The base URL is `https://api.esendex.co.uk`. `api.esendex.com` is a common wrong guess.
+Each tenant has its own API host, and the account reference prefix says which: `EXUK` is
+`https://api.esendex.co.uk`, `SPNL` is `https://api.spryng.nl`, and so on (the full table is
+in `SKILL.md` under Tenants). A request to the wrong tenant's host fails, because the key and
+account do not exist there.
 
-What to do: use `https://api.esendex.co.uk`. HTTPS only; unencrypted HTTP is not supported.
-Centralise the base URL so a stray `.com` host never ends up in a request; the bundled client
-does this by default.
+Three hosts are easy to guess wrong. UK is `api.esendex.co.uk`, not `api.esendex.com`. Italy is
+`apis.esendex.it`; `api.esendex.it` is a different service and returns 404. Australia is
+`api.developer.esendex.com.au`.
+
+What to do: take the host from the Tenants table by prefix, never by pattern. HTTPS only;
+unencrypted HTTP is not supported. The bundled client picks the host from
+`ESENDEX_ACCOUNT_REFERENCE`, accepts `ESENDEX_BASE_URL` as an override, and raises an error for
+an unknown prefix rather than guessing. On that error, ask the user for their tenant's API
+host.
 
 ## The missing leading plus on webhook payloads
 
@@ -162,6 +171,27 @@ What to do: normalise on ingest, in one place, with `to_e164()`, and store one c
 Note the related exception: email-to-SMS accepts UK national format (`07700900440`) in its
 examples, unlike the REST API. The full conversion table, including France, Italy and Spain, is
 in `references/conventions.md`.
+
+## Trial accounts
+
+A trial account sends only to numbers verified on that account. A send to any other number is
+rejected with `unverified_account_registered_msisdn_missing`. The error names the problem but
+not the fix, and the fix is not an API call: the number is verified in the
+tenant's portal (`SKILL.md`, Tenants), from the Send screen. An agent that does not
+know this can spend a long time retrying sends or searching the docs.
+
+Two other trial behaviours tend to surprise people on their first text. Messages arrive from
+"Esendex", not from the `from` value in the request, because a custom sender name has to be
+registered. And trial credit cannot be topped up: once it is used, sending stops until the
+account is upgraded.
+
+These skills document no endpoint that reports whether an account is a trial.
+
+What to do: before the first send on a new account, ask whether it is a trial. If it is, have
+the user verify the recipient number in the portal first, and tell them the text will come
+from "Esendex". On `unverified_account_registered_msisdn_missing`, stop retrying and send the
+user to the portal's Send screen. Do not quote trial credit, duration or feature limits from
+memory: the offers differ and change, and the portal shows the terms for the account.
 
 ## The legacy v1 XML API
 
